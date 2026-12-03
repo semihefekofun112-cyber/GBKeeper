@@ -1,0 +1,46 @@
+name: GBKeeper APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project
+        run: |
+          mkdir -p source
+          unzip -q GBKeeper-Cloud-Build-Kit.zip -d source
+          find source -type f -name '*.zip' -print0 | while IFS= read -r -d '' z; do
+            mkdir -p "${z%.zip}"
+            unzip -q "$z" -d "${z%.zip}"
+          done
+          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -print -quit)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GBKeeper-APK
+          path: source/**/app/build/outputs/apk/debug/*.apk
